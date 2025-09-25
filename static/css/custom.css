@@ -1,0 +1,39 @@
+/* Hide only the default Unfold site icon - target very specifically the site icon in navigation */
+nav .bg-primary-600 {
+    background-color: transparent !important;
+}
+
+nav .bg-primary-600 .material-symbols-outlined {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    font-size: 1px !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* More specific targeting - site icon has specific dimensions */
+.bg-primary-600.h-\[38px\].w-\[38px\] {
+    background-color: transparent !important;
+}
+
+.bg-primary-600.h-\[38px\].w-\[38px\] .material-symbols-outlined {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    font-size: 1px !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* Add custom Enertech logo before the title on subpages */
+#site-name a::before {
+    content: "";
+    display: inline-block;
+    width: 32px;
+    height: 32px;
+    background-image: url("/static/img/enertech_logo_small.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    margin-right: 10px;
+    vertical-align: middle;
+}

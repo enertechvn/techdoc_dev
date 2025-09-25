@@ -1,0 +1,423 @@
+{% extends "admin/base.html" %}
+{% load static timezone_tags %}
+
+{% block title %}Rejected Uploads - {{ site_title|default:"Django site admin" }}{% endblock %}
+
+{% block extrahead %}
+<style>
+.rejected-uploads-container {
+    max-width: 1200px;
+    margin: 20px auto;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.header-section {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+    color: white;
+    padding: 2rem;
+}
+
+.header-title {
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.header-description {
+    opacity: 0.9;
+    font-size: 1rem;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    padding: 2rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.stat-card {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 6px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.stat-label {
+    color: #6c757d;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.rejection-content-duplicate .stat-number { color: #fd7e14; }
+.rejection-filename-duplicate .stat-number { color: #ffc107; }
+.rejection-convention-violation .stat-number { color: #dc3545; }
+
+.filters-section {
+    padding: 1.5rem 2rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.filter-controls {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.filter-select {
+    padding: 0.5rem;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    background: white;
+}
+
+.rejected-list {
+    padding: 0;
+}
+
+.rejected-item {
+    padding: 1.5rem 2rem;
+    border-bottom: 1px solid #f1f3f4;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.rejected-item:last-child {
+    border-bottom: none;
+}
+
+.rejection-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: white;
+    flex-shrink: 0;
+}
+
+.icon-content-duplicate { background: #fd7e14; }
+.icon-filename-duplicate { background: #ffc107; color: #212529; }
+.icon-convention-violation { background: #dc3545; }
+
+.rejection-details {
+    flex: 1;
+}
+
+.rejection-filename {
+    font-weight: 600;
+    color: #495057;
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+}
+
+.rejection-type {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.type-content-duplicate {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.type-filename-duplicate {
+    background: #fffde7;
+    color: #f57f17;
+}
+
+.type-convention-violation {
+    background: #ffebee;
+    color: #c62828;
+}
+
+.rejection-error {
+    color: #6c757d;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+}
+
+.rejection-meta {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.meta-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: #6c757d;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.btn {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 4px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.2s;
+}
+
+.btn-primary {
+    background: #007bff;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #0056b3;
+}
+
+.btn-secondary {
+    background: #6c757d;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #545b62;
+}
+
+.actions-section {
+    padding: 1.5rem 2rem;
+    background: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rejected-uploads-container">
+    <!-- Header Section -->
+    <div class="header-section">
+        <div class="header-title">Rejected Uploads</div>
+        <div class="header-description">
+            Files that failed validation during the upload process
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="stats-grid">
+        <div class="stat-card rejection-content-duplicate">
+            <div class="stat-number">{{ content_duplicate_count }}</div>
+            <div class="stat-label">Content Duplicates</div>
+        </div>
+        <div class="stat-card rejection-filename-duplicate">
+            <div class="stat-number">{{ filename_duplicate_count }}</div>
+            <div class="stat-label">Filename Conflicts</div>
+        </div>
+        <div class="stat-card rejection-convention-violation">
+            <div class="stat-number">{{ convention_violation_count }}</div>
+            <div class="stat-label">Convention Violations</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ rejected_logs|length }}</div>
+            <div class="stat-label">Total Rejected</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-section">
+        <div class="filter-controls">
+            <div class="filter-group">
+                <label for="typeFilter">Filter by type:</label>
+                <select id="typeFilter" class="filter-select">
+                    <option value="">All Types</option>
+                    <option value="content_duplicate">Content Duplicate</option>
+                    <option value="filename_duplicate">Filename Conflict</option>
+                    <option value="convention_violation">Convention Violation</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="dateFilter">Filter by date:</label>
+                <select id="dateFilter" class="filter-select">
+                    <option value="">All Dates</option>
+                    <option value="today">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rejected Files List -->
+    <div class="rejected-list" id="rejectedList">
+        {% if rejected_logs %}
+            {% for log in rejected_logs %}
+            <div class="rejected-item" data-type="{{ log.rejection_type }}" data-date="{{ log.created_at|date:'Y-m-d' }}">
+                <div class="rejection-icon icon-{{ log.rejection_type }}">
+                    {% if log.rejection_type == 'content_duplicate' %}
+                        📄
+                    {% elif log.rejection_type == 'filename_duplicate' %}
+                        📁
+                    {% elif log.rejection_type == 'convention_violation' %}
+                        ⚠️
+                    {% endif %}
+                </div>
+                <div class="rejection-details">
+                    <div class="rejection-filename">{{ log.filename }}</div>
+                    <div class="rejection-type type-{{ log.rejection_type }}">
+                        {% if log.rejection_type == 'content_duplicate' %}
+                            Content Duplicate
+                        {% elif log.rejection_type == 'filename_duplicate' %}
+                            Filename Conflict
+                        {% elif log.rejection_type == 'convention_violation' %}
+                            Convention Violation
+                        {% endif %}
+                    </div>
+                    <div class="rejection-error">{{ log.error_message }}</div>
+                    <div class="rejection-meta">
+                        <div class="meta-item">
+                            <span>📅</span>
+                            <span>{{ log.created_at|local_date:"M d, Y g:i A" }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span>👤</span>
+                            <span>{{ log.created_by.username|default:"Unknown" }}</span>
+                        </div>
+                        {% if log.file_size %}
+                        <div class="meta-item">
+                            <span>📏</span>
+                            <span>{{ log.file_size|filesizeformat }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">✅</div>
+                <h3>No Rejected Uploads</h3>
+                <p>All uploaded files have passed validation successfully.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Actions -->
+    <div class="actions-section">
+        <div>
+            <span>Total: <strong id="visibleCount">{{ rejected_logs|length }}</strong> rejected uploads</span>
+        </div>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{% url 'documents:bulk_upload' %}" class="btn btn-primary">
+                <span>⬆️</span> Back to Upload
+            </a>
+            <a href="{% url 'admin:documents_document_changelist' %}" class="btn btn-secondary">
+                <span>📋</span> View Documents
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const typeFilter = document.getElementById('typeFilter');
+    const dateFilter = document.getElementById('dateFilter');
+    const rejectedItems = document.querySelectorAll('.rejected-item');
+    const visibleCount = document.getElementById('visibleCount');
+
+    function applyFilters() {
+        const selectedType = typeFilter.value;
+        const selectedDate = dateFilter.value;
+        let visibleItems = 0;
+
+        rejectedItems.forEach(item => {
+            const itemType = item.dataset.type;
+            const itemDate = new Date(item.dataset.date);
+            const now = new Date();
+            
+            let showItem = true;
+
+            // Type filter
+            if (selectedType && itemType !== selectedType) {
+                showItem = false;
+            }
+
+            // Date filter
+            if (selectedDate && showItem) {
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const itemDateOnly = new Date(itemDate.getFullYear(), itemDate.getMonth(), itemDate.getDate());
+                
+                switch (selectedDate) {
+                    case 'today':
+                        if (itemDateOnly.getTime() !== today.getTime()) {
+                            showItem = false;
+                        }
+                        break;
+                    case 'week':
+                        const weekAgo = new Date(today);
+                        weekAgo.setDate(weekAgo.getDate() - 7);
+                        if (itemDateOnly < weekAgo) {
+                            showItem = false;
+                        }
+                        break;
+                    case 'month':
+                        const monthAgo = new Date(today);
+                        monthAgo.setMonth(monthAgo.getMonth() - 1);
+                        if (itemDateOnly < monthAgo) {
+                            showItem = false;
+                        }
+                        break;
+                }
+            }
+
+            item.style.display = showItem ? 'flex' : 'none';
+            if (showItem) visibleItems++;
+        });
+
+        visibleCount.textContent = visibleItems;
+    }
+
+    typeFilter.addEventListener('change', applyFilters);
+    dateFilter.addEventListener('change', applyFilters);
+});
+</script>
+{% endblock %}

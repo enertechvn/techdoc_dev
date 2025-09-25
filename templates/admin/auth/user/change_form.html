@@ -1,0 +1,125 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+
+{% block submit_buttons_bottom %}
+    {{ block.super }}
+    
+    {% if original and original.email %}
+    <div class="submit-row">
+        <button type="button" id="send-password-reset" class="default" 
+                onclick="sendPasswordResetEmail('{{ original.pk }}')"
+                style="background-color: #ffc107; color: #212529; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; margin-left: 10px;">
+            <span class="material-symbols-outlined" style="font-size: 16px; vertical-align: middle; margin-right: 5px;">mail</span>
+            📧 Gửi link đổi mật khẩu
+        </button>
+        <div id="password-reset-status" style="display: none; margin: 10px 0; padding: 10px; border-radius: 4px;"></div>
+    </div>
+    
+    <script>
+    function sendPasswordResetEmail(userId) {
+        if (!confirm('Bạn có chắc chắn muốn gửi link đổi mật khẩu cho người dùng này không?\n\nLink sẽ có hiệu lực trong 24 giờ và chỉ sử dụng được một lần.')) {
+            return;
+        }
+        
+        const sendButton = document.getElementById('send-password-reset');
+        const statusDiv = document.getElementById('password-reset-status');
+        
+        // Disable button and show loading
+        sendButton.disabled = true;
+        sendButton.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px; vertical-align: middle; margin-right: 5px;">hourglass_empty</span>Đang gửi...';
+        
+        // Hide any previous status
+        statusDiv.style.display = 'none';
+        
+        // Send AJAX request
+        fetch('/admin/auth/user/' + userId + '/send-password-reset/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({})
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            showStatusMessage(data.success, data.message);
+        })
+        .catch(error => {
+            showStatusMessage(false, 'Đã xảy ra lỗi khi gửi email: ' + error.message);
+        })
+        .finally(() => {
+            // Re-enable button
+            sendButton.disabled = false;
+            sendButton.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px; vertical-align: middle; margin-right: 5px;">mail</span>📧 Gửi link đổi mật khẩu';
+        });
+    }
+    
+    function showStatusMessage(success, message) {
+        const statusDiv = document.getElementById('password-reset-status');
+        statusDiv.className = success ? 'success' : 'error';
+        statusDiv.style.display = 'block';
+        statusDiv.style.backgroundColor = success ? '#d4edda' : '#f8d7da';
+        statusDiv.style.border = success ? '1px solid #c3e6cb' : '1px solid #f5c6cb';
+        statusDiv.style.color = success ? '#155724' : '#721c24';
+        statusDiv.innerHTML = (success ? '<strong>✅ Thành công:</strong> ' : '<strong>❌ Lỗi:</strong> ') + message;
+        
+        // Auto-hide success message after 15 seconds
+        if (success) {
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 15000);
+        }
+    }
+    </script>
+    {% elif original and not original.email %}
+    <div class="submit-row">
+        <p style="color: #dc3545; font-style: italic; margin: 10px 0;">
+            ⚠️ Không thể gửi link đổi mật khẩu vì người dùng chưa có địa chỉ email.
+        </p>
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <style>
+        #send-password-reset:hover {
+            background-color: #e0a800 !important;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        #send-password-reset:disabled {
+            background-color: #6c757d !important;
+            cursor: not-allowed !important;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+        
+        .password-reset-status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        
+        .password-reset-status.success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .password-reset-status.error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+    </style>
+{% endblock %}
+
